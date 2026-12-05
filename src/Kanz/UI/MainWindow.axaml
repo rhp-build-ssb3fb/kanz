@@ -272,14 +272,17 @@
               <StackPanel Spacing="6">
                 <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=saved_text}"/>
                 <Border Background="{DynamicResource ChipBg}" CornerRadius="12" Padding="16">
-                  <TextBlock Text="{Binding ReaderBody}" TextWrapping="Wrap" FontSize="13.5" LineHeight="23"/>
+                  <TextBlock Text="{Binding ReaderBody}" TextWrapping="Wrap" FontSize="13.5" LineHeight="23"
+                             Foreground="{DynamicResource Ink}"
+                             FlowDirection="{Binding ReaderBody, Converter={StaticResource Dir}}"
+                             TextAlignment="{Binding ReaderBody, Converter={StaticResource Align}}"/>
                 </Border>
               </StackPanel>
 
               <StackPanel Spacing="6">
                 <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=note}"/>
                 <TextBox Text="{Binding ReaderNote, Mode=TwoWay}" AcceptsReturn="True" Height="96"
-                         TextWrapping="Wrap" CornerRadius="10"
+                         TextWrapping="Wrap" CornerRadius="10" Foreground="{DynamicResource Ink}"
                          Watermark="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=note_ph}"/>
                 <Button Classes="accent" HorizontalAlignment="Left" Click="OnSaveNote" FontSize="12"
                         Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=save_note}"/>
@@ -296,10 +299,15 @@
                       <Border Background="{DynamicResource ChipBg}" CornerRadius="10" Padding="12,9" Margin="0,0,0,6"
                               HorizontalAlignment="Stretch">
                         <Grid RowDefinitions="Auto,Auto,Auto">
-                          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5"/>
+                          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5"
+                                     Foreground="{DynamicResource Ink}"
+                                     FlowDirection="{Binding Text, Converter={StaticResource Dir}}"
+                                     TextAlignment="{Binding Text, Converter={StaticResource Align}}"/>
                           <TextBlock Grid.Row="1" Text="{Binding Note}" IsVisible="{Binding HasNote}"
                                      Foreground="{DynamicResource Muted}" FontSize="11.5" TextWrapping="Wrap"
-                                     Margin="0,3,0,0"/>
+                                     Margin="0,3,0,0"
+                                     FlowDirection="{Binding Note, Converter={StaticResource Dir}}"
+                                     TextAlignment="{Binding Note, Converter={StaticResource Align}}"/>
                           <Button Grid.Row="2" Classes="ghost" Content="&#x2715;" FontSize="10"
                                   HorizontalAlignment="Left" Margin="0,4,0,0"
                                   Click="OnRemoveHighlight" Tag="{Binding Id}"/>

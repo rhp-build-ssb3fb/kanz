@@ -67,8 +67,6 @@ public static class Thumbs
             canvas.DrawCircle(Width / 2f, Height / 2f - 18, 74, circle);
         using (var big = new SKPaint { Color = SKColors.White, TextSize = 74, IsAntialias = true, Typeface = typeface, TextAlign = SKTextAlign.Center })
             canvas.DrawText(letter, Width / 2f, Height / 2f + 10, big);
-        using (var small = new SKPaint { Color = new SKColor(255, 255, 255, 205), TextSize = 24, IsAntialias = true, Typeface = typeface, TextAlign = SKTextAlign.Center })
-            canvas.DrawText(Truncate(domain ?? "", 34), Width / 2f, Height - 40, small);
 
         using var snap = surface.Snapshot();
         using var data = snap.Encode(SKEncodedImageFormat.Png, 90);

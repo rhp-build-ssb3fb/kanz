@@ -36,6 +36,8 @@
       <FontFamily x:Key="UiFont">Segoe UI, Noto Kufi Arabic, Tahoma, DejaVu Sans</FontFamily>
       <ui:TrConverter x:Key="Tr" />
       <ui:FlowConverter x:Key="Flow" />
+      <ui:DirConverter x:Key="Dir" />
+      <ui:AlignConverter x:Key="Align" />
     </ResourceDictionary>
   </Application.Resources>
 
