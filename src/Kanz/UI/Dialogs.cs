@@ -65,7 +65,7 @@ public sealed class MessageDialog : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Dlg.Brush("Bg");
-        var ok = new Button { Content = "حسناً", Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Left };
+        var ok = new Button { Content = "حسناً", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Left };
         ok.Click += (_, _) => Close();
         Content = Dlg.Card(new StackPanel
         {
@@ -89,7 +89,7 @@ public sealed class AddDialog : Window
         Background = Dlg.Brush("Bg");
         Padding = new Thickness(16);
         _url = new TextBox { Watermark = "https://…", FontSize = 14 };
-        var save = new Button { Content = "حفظ", Classes = { "accent" } };
+        var save = new Button { Content = "حفظ", Classes = { "primary" } };
         var cancel = new Button { Content = "إلغاء", Classes = { "ghost" } };
         save.Click += (_, _) => Close(_url.Text);
         cancel.Click += (_, _) => Close(null);
@@ -297,7 +297,7 @@ public sealed class EditDialog : Window
             LoadPreview();
         };
 
-        var save = new Button { Content = "حفظ", Classes = { "accent" } };
+        var save = new Button { Content = "حفظ", Classes = { "primary" } };
         var cancel = new Button { Content = "إلغاء", Classes = { "ghost" } };
         save.Click += (_, _) =>
         {

@@ -34,6 +34,7 @@ internal static class SelfTest
             CheckThumbJobs(root);
             CheckSearchSpeed(root);
             CheckLibraryOps(root);
+            CheckSettingsPersist(root);
         }
         catch (Exception ex)
         {
@@ -562,5 +563,42 @@ internal static class SelfTest
         // collection delete moves bookmarks to trash
         var trashed = store.DeleteCollection(tech);
         Check("collection.delete", trashed == 2 && store.Get(a)?.Status == "trash", $"trashed={trashed}");
+    }
+
+    /// <summary>Theme and card size have to come back from disk after a restart, not just hold for one session.</summary>
+    private static void CheckSettingsPersist(string root)
+    {
+        var dir = Path.Combine(root, "persist");
+        string cardSize, theme, layout, readerFont;
+        using (var first = new Store(dir))
+        {
+            var vm = new Kanz.UI.MainViewModel(first);
+            vm.CardSize = "s";
+            vm.Theme = "paper";
+            vm.Layout = "headlines";
+            vm.ReaderFont = 19;
+            first.SetSetting("theme", vm.Theme);
+            first.SetSetting("card_size", vm.CardSize);
+        }
+
+        using (var second = new Store(dir))
+        {
+            var vm = new Kanz.UI.MainViewModel(second);
+            cardSize = vm.CardSize;
+            theme = vm.Theme;
+            layout = vm.Layout;
+            readerFont = vm.ReaderFont.ToString("0");
+        }
+
+        Check("settings.card-size-restart", cardSize == "s", $"read back card_size={cardSize}");
+        Check("settings.theme-restart", theme == "paper", $"read back theme={theme}");
+        Check("settings.layout-restart", layout == "headlines", $"read back layout={layout}");
+        Check("settings.reader-font-restart", readerFont == "19", $"read back reader_font={readerFont}");
+
+        using var third = new Store(dir);
+        third.SetSetting("card_size", "nonsense");
+        using var fourth = new Store(dir);
+        var vm4 = new Kanz.UI.MainViewModel(fourth);
+        Check("settings.bad-value-falls-back", vm4.CardSize == "m", $"nonsense card_size -> {vm4.CardSize}");
     }
 }

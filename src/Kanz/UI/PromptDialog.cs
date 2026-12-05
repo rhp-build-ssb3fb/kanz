@@ -24,7 +24,7 @@ public sealed class PromptDialog : Window
 
         _box = new TextBox { Text = initial, Watermark = label, FontSize = 14 };
 
-        var ok = new Button { Content = "حفظ", Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Right };
+        var ok = new Button { Content = "حفظ", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = new Button { Content = "إلغاء", HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8, 0, 0, 0) };
 
         ok.Click += (_, _) => { _result = _box.Text ?? ""; Close(); };

@@ -240,7 +240,7 @@ public partial class MainWindow : Window
         {
             var b = this.FindControl<Button>(name);
             if (b is null) continue;
-            b.Classes.Set("accent", Vm.CardSize == size);
+            b.Classes.Set("primary", Vm.CardSize == size);
             b.Classes.Set("ghost", Vm.CardSize != size);
         }
     }

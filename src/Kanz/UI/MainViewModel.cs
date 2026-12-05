@@ -36,16 +36,19 @@ public sealed class BookmarkVm : Vm
     public string Title => string.IsNullOrWhiteSpace(Model.Title) ? Model.Url : Model.Title;
     public string Domain => UrlUtil.DisplayDomain(Model.Url);
 
-    /// <summary>Short domain for narrow cards: no www., hard cut with plain dots (the trimming ellipsis renders as a box in some fonts).</summary>
+    /// <summary>Domain fitted to the card's inner width: only ellipsised when it does not fit (plain dots, since the trimming glyph renders as a box in some fonts).</summary>
     public string DomainShort
     {
         get
         {
             var d = UrlUtil.DisplayDomain(Model.Url);
             if (d.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) d = d[4..];
-            return d.Length <= 15 ? d : d[..15] + "...";
+            return TextUtil.Fit(d, CardW - 28, 12.5);
         }
     }
+    public string DomainList => TextUtil.Fit(UrlUtil.DisplayDomain(Model.Url), 170, 12.5);
+    /// <summary>Title wrapped to the card's inner width for the card's line count; no glyph-level trimming.</summary>
+    public string TitleFitted => TextUtil.WrapFit(Title, CardW - 28, TitleFont, TitleLines);
     public string Excerpt => Model.Excerpt;
     /// <summary>One-line snippet trimmed on a word boundary with an ellipsis, so the row never clips mid-glyph.</summary>
     public string ExcerptLine => TextUtil.Excerpt(Model.Excerpt, 78);
@@ -54,11 +57,26 @@ public sealed class BookmarkVm : Vm
     public bool ShowTags { get; set; } = true;
     public bool ShowTagsNow => ShowTags && HasTags;
     // card metrics, filled in by MainViewModel for the current card size
-    public double CardW { get; set; } = 248;
+    private double _cardW = 248;
+    public double CardW
+    {
+        get => _cardW;
+        set { _cardW = value; Raise(nameof(CardW)); Raise(nameof(DomainShort)); Raise(nameof(TitleFitted)); }
+    }
     public double CardH { get; set; } = 250;
     public double ThumbH { get; set; } = 126;
-    public int TitleLines { get; set; } = 2;
-    public double TitleFont { get; set; } = 13.5;
+    private int _titleLines = 2;
+    public int TitleLines
+    {
+        get => _titleLines;
+        set { _titleLines = value; Raise(nameof(TitleLines)); Raise(nameof(TitleFitted)); }
+    }
+    private double _titleFont = 13.5;
+    public double TitleFont
+    {
+        get => _titleFont;
+        set { _titleFont = value; Raise(nameof(TitleFont)); Raise(nameof(TitleFitted)); }
+    }
     public double ListRowH { get; set; } = 74;
     public double ListThumbW { get; set; } = 92;
     public double ListThumbH { get; set; } = 54;

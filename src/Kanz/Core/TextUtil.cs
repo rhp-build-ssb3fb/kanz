@@ -89,6 +89,74 @@ public static class TextUtil
                   .ToList();
     }
 
+
+    /// <summary>Rough per-glyph advance so text can be fitted to a pixel width without a text shaper.</summary>
+    public static double CharW(char c, double fontSize)
+    {
+        double em = fontSize;
+        if (char.IsWhiteSpace(c)) return 0.30 * em;
+        if ("iljI.,:;'|!()[]/".IndexOf(c) >= 0) return 0.30 * em;
+        if ("ftr".IndexOf(c) >= 0) return 0.40 * em;
+        if ("mwMW@%".IndexOf(c) >= 0) return 0.88 * em;
+        if (c >= 0x0600 && c <= 0x06FF) return 0.52 * em;
+        if (char.IsUpper(c)) return 0.66 * em;
+        if (char.IsDigit(c)) return 0.56 * em;
+        return 0.54 * em;
+    }
+
+    public static double Measure(string? s, double fontSize)
+    {
+        if (string.IsNullOrEmpty(s)) return 0;
+        double w = 0;
+        foreach (var c in s) w += CharW(c, fontSize);
+        return w;
+    }
+
+    /// <summary>Cut to the available pixel width and add a plain "..." only when the text does not fit.</summary>
+    public static string Fit(string? text, double maxWidth, double fontSize)
+    {
+        text ??= "";
+        if (maxWidth <= 0 || text.Length == 0) return text;
+        if (Measure(text, fontSize) <= maxWidth) return text;
+        const string ell = "...";
+        double room = maxWidth - Measure(ell, fontSize);
+        if (room <= 0) return ell;
+        var sb = new System.Text.StringBuilder();
+        double w = 0;
+        foreach (var c in text)
+        {
+            double cw = CharW(c, fontSize);
+            if (w + cw > room) break;
+            sb.Append(c); w += cw;
+        }
+        return sb.ToString().TrimEnd() + ell;
+    }
+
+    /// <summary>Greedy word wrap to a pixel width for a fixed number of lines, ellipsising the last line only if it overflows.</summary>
+    public static string WrapFit(string? text, double maxWidth, double fontSize, int maxLines)
+    {
+        text ??= "";
+        if (maxWidth <= 0 || maxLines <= 0) return text;
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return text;
+        var lines = new List<string>();
+        var cur = "";
+        foreach (var word in words)
+        {
+            var trial = cur.Length == 0 ? word : cur + " " + word;
+            if (Measure(trial, fontSize) <= maxWidth || cur.Length == 0)
+                cur = trial;
+            else { lines.Add(cur); cur = word; if (lines.Count == maxLines) break; }
+        }
+        if (lines.Count < maxLines && cur.Length > 0) { lines.Add(cur); cur = ""; }
+        bool more = cur.Length > 0 || lines.Count > maxLines;
+        var shown = lines.Take(maxLines).ToList();
+        if (shown.Count == 0) return text;
+        if (more)
+            shown[^1] = Fit(shown[^1] + " ", maxWidth, fontSize).TrimEnd();
+        return string.Join("\n", shown);
+    }
+
     public static string Iso(DateTime dt) => dt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ");
     public static DateTime ParseIso(string? s) =>
         DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture,
