@@ -49,6 +49,19 @@ jobs:
           path: out/Kanz.exe
           if-no-files-found: error
 
+      - name: Publish release with the exe
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exists = gh release view v1.0.0 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create v1.0.0 out/Kanz.exe --title "Kanz 1.0" --notes "Kanz 1.0 - offline-first bookmark library for Windows. Download Kanz.exe and run it; no installer, no account."
+          } else {
+            gh release upload v1.0.0 out/Kanz.exe --clobber
+          }
+
       - name: Upload reports and screens
         uses: actions/upload-artifact@v4
         with:
