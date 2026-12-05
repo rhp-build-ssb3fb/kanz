@@ -148,16 +148,16 @@ public sealed class ExportDialog : Window
             b.Click += (_, _) => Close(key);
             panel.Children.Add(b);
         }
-        Option("HTML للمتصفحات", "Netscape bookmarks — يفتح في كروم وإيدج وفايرفوكس وسفاري", "html");
-        Option("JSON لكروم وإيدج", "ملف Bookmarks يمكن استيراده مباشرة في المتصفح", "chrome");
-        Option("CSV", "جدول: المجلد، الرابط، العنوان، الملاحظة، الوسوم، التاريخ", "csv");
-        Option("قائمة روابط TXT", "رابط في كل سطر", "txt");
-        Option("نسخة كاملة ZIP", "كل شيء: الروابط والملاحظات والهايلايتس والملفات والصور", "zip");
+        Option("ملف إشارات للمتصفحات (HTML)", "يفتح في كروم وإيدج وفايرفوكس وسفاري", "html");
+        Option("ملف كروم وإيدج (JSON)", "ملف الإشارات الذي يستورده المتصفح مباشرة", "chrome");
+        Option("جدول بيانات (CSV)", "المجلد، الرابط، العنوان، الملاحظة، الوسوم، التاريخ", "csv");
+        Option("قائمة روابط (TXT)", "رابط واحد في كل سطر", "txt");
+        Option("نسخة كاملة (ZIP)", "كل شيء: الروابط والملاحظات والهايلايتس والملفات والصور", "zip");
 
         Content = Dlg.Card(new StackPanel
         {
             Spacing = 12,
-            Children = { Dlg.Title("تصدير"), Dlg.Body("كل الصيغ تُقرأ مرة أخرى في كنز، والـHTML وJSON يُقرآن في المتصفح."), panel }
+            Children = { Dlg.Title("تصدير"), Dlg.Body("كل صيغة هنا يمكن استيرادها مرة أخرى إلى كنز. وملفات المتصفح تُفتح فيه مباشرة."), panel }
         }, 540);
     }
 }
@@ -454,12 +454,12 @@ public sealed class DuplicatesDialog : Window
                     Padding = new Thickness(10)
                 };
                 var body = new StackPanel { Spacing = 6 };
-                var thumb = new Border { Height = 96, Width = 226, CornerRadius = new CornerRadius(7), ClipToBounds = true, Background = Dlg.Brush("Surface"), HorizontalAlignment = HorizontalAlignment.Left };
+                var thumb = new Border { Height = 96, Width = 226, CornerRadius = new CornerRadius(7), ClipToBounds = true, Background = Dlg.Brush("ChipBg"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,0,0,6) };
                 var bmp = BookmarkVm.Load(item.ThumbPath);
-                if (bmp != null) thumb.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill, Width = 226, Height = 96 };
+                if (bmp != null) thumb.Child = new Image { Source = bmp, Stretch = Stretch.Uniform, Width = 226, Height = 96 };
                 body.Children.Add(thumb);
                 body.Children.Add(new TextBlock { Text = item.Title, FontWeight = FontWeight.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 222 });
-                body.Children.Add(new TextBlock { Text = UrlUtil.Domain(item.Url), FontSize = 11, Foreground = Dlg.Brush("Muted") });
+                body.Children.Add(new TextBlock { Text = UrlUtil.Domain(item.Url), FontSize = 11, Foreground = Dlg.Brush("Muted"), Margin = new Thickness(0, 2, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis });
                 body.Children.Add(new TextBlock
                 {
                     Text = (item.Tags.Count == 0 ? "بلا وسوم" : string.Join(" · ", item.Tags.Take(3))) +

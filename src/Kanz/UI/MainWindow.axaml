@@ -266,18 +266,20 @@
 
           <ScrollViewer Grid.Row="1" Padding="24,4,24,24" HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="16">
-              <Border CornerRadius="12" ClipToBounds="True" Height="220" Background="{DynamicResource ChipBg}">
-                <Image Source="{Binding Selected.Thumb}" Stretch="UniformToFill"/>
-              </Border>
-
+            <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Right">
               <TextBlock Text="{Binding Selected.TagsText}" IsVisible="{Binding Selected.HasTags}"
                          Foreground="{DynamicResource Accent}" FontSize="12.5" TextWrapping="Wrap"/>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=saved_text}"/>
+                <Border Background="{DynamicResource ChipBg}" CornerRadius="12" Padding="16">
+                  <TextBlock Text="{Binding ReaderBody}" TextWrapping="Wrap" FontSize="13.5" LineHeight="23"/>
+                </Border>
+              </StackPanel>
 
               <StackPanel Spacing="6">
                 <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=note}"/>
-                <TextBox Text="{Binding ReaderNote, Mode=TwoWay}" AcceptsReturn="True" MinHeight="76"
-                         TextWrapping="Wrap" Classes="note"
+                <TextBox Text="{Binding ReaderNote, Mode=TwoWay}" AcceptsReturn="True" Height="96"
+                         TextWrapping="Wrap" CornerRadius="10"
                          Watermark="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=note_ph}"/>
                 <Button Classes="accent" HorizontalAlignment="Left" Click="OnSaveNote" FontSize="12"
                         Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=save_note}"/>
@@ -291,36 +293,29 @@
                 <ItemsControl ItemsSource="{Binding ReaderHighlights}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border Background="{DynamicResource ChipBg}" CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <StackPanel Spacing="3">
-                            <Border Width="3" Height="16" CornerRadius="2" Background="{DynamicResource Accent}"
-                                    HorizontalAlignment="Left" IsVisible="False"/>
-                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5"/>
-                            <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}"
-                                       Foreground="{DynamicResource Muted}" FontSize="11.5" TextWrapping="Wrap"/>
-                          </StackPanel>
-                          <Button Grid.Column="1" Classes="ghost" Content="&#x2715;" FontSize="11"
-                                  Click="OnRemoveHighlight" Tag="{Binding Id}" VerticalAlignment="Top"/>
+                      <Border Background="{DynamicResource ChipBg}" CornerRadius="10" Padding="12,9" Margin="0,0,0,6"
+                              HorizontalAlignment="Stretch">
+                        <Grid RowDefinitions="Auto,Auto,Auto">
+                          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5"/>
+                          <TextBlock Grid.Row="1" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                                     Foreground="{DynamicResource Muted}" FontSize="11.5" TextWrapping="Wrap"
+                                     Margin="0,3,0,0"/>
+                          <Button Grid.Row="2" Classes="ghost" Content="&#x2715;" FontSize="10"
+                                  HorizontalAlignment="Left" Margin="0,4,0,0"
+                                  Click="OnRemoveHighlight" Tag="{Binding Id}"/>
                         </Grid>
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBox Name="HlBox" Text="{Binding NewHighlightText, Mode=TwoWay}"
-                           Watermark="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=add_highlight}"/>
-                  <Button Grid.Column="1" Margin="8,0,0,0" Click="OnAddHighlight" FontSize="12"
+                <Grid ColumnDefinitions="Auto,*">
+                  <Button Margin="0,0,8,0" Click="OnAddHighlight" FontSize="12"
                           Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=add_highlight}"/>
+                  <TextBox Grid.Column="1" Name="HlBox" Text="{Binding NewHighlightText, Mode=TwoWay}"
+                           Watermark="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=add_highlight}"/>
                 </Grid>
               </StackPanel>
 
-              <StackPanel Spacing="6">
-                <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=saved_text}"/>
-                <Border Background="{DynamicResource ChipBg}" CornerRadius="12" Padding="16">
-                  <TextBlock Text="{Binding ReaderBody}" TextWrapping="Wrap" FontSize="13.5" LineHeight="23"/>
-                </Border>
-              </StackPanel>
             </StackPanel>
           </ScrollViewer>
         </Grid>

@@ -11,6 +11,24 @@ public static class Seed
 {
     private record Row(string Title, string Url, string Coll, string Tags, string Note, string Text);
 
+    /// <summary>Real page images captured from the sites, bundled so the first screen shows true thumbnails offline.</summary>
+    private static byte[]? SeedImage(string url)
+    {
+        var name =
+            url.Contains("sqlite.org", StringComparison.OrdinalIgnoreCase) ? "sqlite.png" :
+            url.Contains("smashingmagazine.com", StringComparison.OrdinalIgnoreCase) ? "smashing.png" :
+            url.Contains("jamesclear.com", StringComparison.OrdinalIgnoreCase) ? "jamesclear.png" : null;
+        if (name == null) return null;
+        try
+        {
+            using var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Kanz/Assets/seed/" + name));
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch { return null; }
+    }
+
     public static MainViewModel Create(string? dataDir = null)
     {
         dataDir ??= Path.Combine(Path.GetTempPath(), "kanz-seed-" + Guid.NewGuid().ToString("N")[..8]);
@@ -66,7 +84,7 @@ public static class Seed
             var id = store.Save(b, false);
             var hash = UrlUtil.FileNameFor(UrlUtil.Normalize(r.Url), "");
             var thumb = Path.Combine(store.DataDir, "thumbs", hash + ".png");
-            var bytes = Thumbs.Placeholder(UrlUtil.Domain(r.Url), r.Title);
+            var bytes = SeedImage(r.Url) ?? Thumbs.Placeholder(UrlUtil.Domain(r.Url), r.Title);
             File.WriteAllBytes(thumb, bytes);
             var text = Path.Combine(store.DataDir, "archive", hash + ".txt");
             File.WriteAllText(text, r.Text);
