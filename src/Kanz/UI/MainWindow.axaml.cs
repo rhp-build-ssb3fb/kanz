@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Kanz.Core;
@@ -18,22 +19,24 @@ public partial class MainWindow : Window
 {
     public MainViewModel Vm { get; private set; } = null!;
 
-    public MainWindow()
+    public MainWindow() : this(DefaultViewModel()) { }
+
+    private static MainViewModel DefaultViewModel()
     {
-        AvaloniaXamlLoader.Load(this);
         var dataDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kanz");
-        Vm = new MainViewModel(new Store(dataDir));
-        DataContext = Vm;
-        AddHandler(DragDrop.DragOverEvent, OnDragOver);
-        AddHandler(DragDrop.DropEvent, OnDrop);
-        Opened += (_, _) => { Vm.RunSearch(); StartClipboardWatch(); };
+        return new MainViewModel(new Store(dataDir));
     }
 
-    public MainWindow(MainViewModel vm) : this()
+    public MainWindow(MainViewModel vm)
     {
+        AvaloniaXamlLoader.Load(this);
         Vm = vm;
         DataContext = vm;
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        Theming.Apply(Vm.Theme);
+        Opened += (_, _) => { Vm.RunSearch(); SyncSizeButtons(); BuildThemeSwatches(); StartClipboardWatch(); };
     }
 
     private void OnCardClick(object? sender, RoutedEventArgs e)
@@ -47,16 +50,200 @@ public partial class MainWindow : Window
 
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is ListBox { SelectedItem: BookmarkVm b })
+        if (sender is not ListBox lb) return;
+        var items = lb.SelectedItems?.OfType<BookmarkVm>().ToList() ?? new List<BookmarkVm>();
+        Vm.SetSelection(items);
+        if (items.Count == 1) Vm.Selected = items[0];
+        else if (items.Count == 0) Vm.ReaderOpen = false;
+    }
+
+    private void OnListDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (Vm.Selection.Count == 1)
         {
-            Vm.Selected = b;
+            Vm.Selected = Vm.Selection[0];
             Vm.ReaderOpen = true;
         }
     }
 
     private void OnCloseReader(object? sender, RoutedEventArgs e) => Vm.ReaderOpen = false;
 
-    private void OnGridView(object? sender, RoutedEventArgs e) => Vm.Grid = true;
+    private void OnGridView(object? sender, RoutedEventArgs e) => Vm.Layout = "grid";
+    private void OnHeadlinesView(object? sender, RoutedEventArgs e) => Vm.Layout = "headlines";
+
+    private async void OnNewCollection(object? sender, RoutedEventArgs e) => await NewCollection(null);
+    private async void OnCollectionNewChild(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is CollectionNodeVm node) await NewCollection(node.Id);
+    }
+
+    private async Task NewCollection(long? parentId)
+    {
+        var prompt = new PromptDialog(Strings.Get(Vm.Lang, "new_collection"), Strings.Get(Vm.Lang, "collection_name"));
+        var name = await prompt.Ask(this);
+        if (!string.IsNullOrWhiteSpace(name)) Vm.CreateCollection(name.Trim(), parentId);
+    }
+
+    private async void OnCollectionRename(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not CollectionNodeVm node) return;
+        var prompt = new PromptDialog(Strings.Get(Vm.Lang, "rename"), Strings.Get(Vm.Lang, "collection_name"), node.Title);
+        var name = await prompt.Ask(this);
+        if (!string.IsNullOrWhiteSpace(name)) Vm.RenameCollection(node.Id, name.Trim());
+    }
+
+    private void OnCollectionUp(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is CollectionNodeVm node) Vm.MoveCollection(node.Id, -1);
+    }
+
+    private void OnCollectionDown(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is CollectionNodeVm node) Vm.MoveCollection(node.Id, 1);
+    }
+
+    private async void OnCollectionDelete(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not CollectionNodeVm node) return;
+        var ask = new MessageDialog(Strings.Get(Vm.Lang, "delete"),
+            $"{node.Title}\n\n{Strings.Get(Vm.Lang, "trash")}");
+        await ask.ShowDialog(this);
+        Vm.DeleteCollection(node.Id);
+    }
+
+    private async void OnCollectionPublish(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not CollectionNodeVm node) return;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = Strings.Get(Vm.Lang, "publish"),
+            SuggestedFileName = SafeName(node.Title) + ".html",
+            DefaultExtension = "html",
+            FileTypeChoices = new[] { new FilePickerFileType("HTML") { Patterns = new[] { "*.html" } } }
+        });
+        if (file is null) return;
+        var path = Vm.PublishCollection(node.Id, file.Path.LocalPath);
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch { }
+    }
+
+    private static string SafeName(string name)
+    {
+        var bad = System.IO.Path.GetInvalidFileNameChars();
+        return new string(name.Select(c => bad.Contains(c) ? '-' : c).ToArray());
+    }
+
+    private async void OnTagRename(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not TagVm tag) return;
+        var prompt = new PromptDialog(Strings.Get(Vm.Lang, "rename"), Strings.Get(Vm.Lang, "tag_name"), tag.Name);
+        var name = await prompt.Ask(this);
+        if (!string.IsNullOrWhiteSpace(name)) Vm.RenameTag(tag.Name, name.Trim());
+    }
+
+    private void OnTagDelete(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is TagVm tag) Vm.DeleteTag(tag.Name);
+    }
+
+    private async void OnEmptyTrash(object? sender, RoutedEventArgs e)
+    {
+        var ask = new MessageDialog(Strings.Get(Vm.Lang, "empty_trash"), Strings.Get(Vm.Lang, "empty_trash"));
+        await ask.ShowDialog(this);
+        Vm.EmptyTrash();
+    }
+
+    private async void OnBulkMove(object? sender, RoutedEventArgs e)
+    {
+        var prompt = new PromptDialog(Strings.Get(Vm.Lang, "move"), Strings.Get(Vm.Lang, "collection_name"));
+        var name = await prompt.Ask(this);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var target = Vm.Collections.FirstOrDefault(c => string.Equals(c.Title, name.Trim(), StringComparison.OrdinalIgnoreCase));
+        long? id = target?.Id;
+        if (id is null && name.Trim().Length > 0) id = Vm.CreateCollection(name.Trim());
+        Vm.BulkMove(id);
+    }
+
+    private async void OnBulkTag(object? sender, RoutedEventArgs e)
+    {
+        var prompt = new PromptDialog(Strings.Get(Vm.Lang, "add_tags"), "a, b");
+        var tags = await prompt.Ask(this);
+        if (!string.IsNullOrWhiteSpace(tags)) Vm.BulkTag(tags);
+    }
+
+    private void OnTypeFilter(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string kind }) Vm.FilterKind = kind;
+    }
+
+    private void OnBulkOpen(object? sender, RoutedEventArgs e) => Vm.BulkOpen();
+    private void OnBulkDelete(object? sender, RoutedEventArgs e) => Vm.BulkDelete();
+
+    private void OnReaderSmaller(object? sender, RoutedEventArgs e) => Vm.ReaderFont -= 1;
+    private void OnReaderBigger(object? sender, RoutedEventArgs e) => Vm.ReaderFont += 1;
+    private void OnReaderNight(object? sender, RoutedEventArgs e) => Vm.ReaderNight = !Vm.ReaderNight;
+    private void OnColorAmber(object? sender, RoutedEventArgs e) => Vm.HighlightColor = "amber";
+    private void OnColorRose(object? sender, RoutedEventArgs e) => Vm.HighlightColor = "rose";
+    private void OnColorSky(object? sender, RoutedEventArgs e) => Vm.HighlightColor = "sky";
+    private void OnColorGreen(object? sender, RoutedEventArgs e) => Vm.HighlightColor = "green";
+
+    private async void OnAttachFile(object? sender, RoutedEventArgs e)
+    {
+        if (Vm.Selected is null) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true });
+        Vm.AttachFiles(Vm.Selected.Id, files.Select(f => f.Path.LocalPath));
+    }
+
+    private async void OnAttachToCard(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not BookmarkVm card) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true });
+        Vm.AttachFiles(card.Id, files.Select(f => f.Path.LocalPath));
+    }
+
+    private void OnOpenFile(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Button)?.Tag is long id)
+        {
+            var f = Vm.ReaderFiles.FirstOrDefault(x => x.Id == id);
+            if (f != null) Vm.OpenFile(f);
+        }
+    }
+
+    private async void OnRefreshPreview(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is BookmarkVm card) await Vm.RefreshPreviewAsync(card.Id);
+    }
+
+    private void OnRestoreCard(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is BookmarkVm card) Vm.RestoreBookmark(card.Id);
+    }
+
+    private async void OnSetReminder(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not BookmarkVm card) return;
+        var prompt = new PromptDialog(Strings.Get(Vm.Lang, "reminder"), "2026-12-06 09:00",
+            Vm.ReminderFor(card.Id) is { Length: > 0 } existing ? existing[..Math.Min(16, existing.Length)].Replace('T', ' ') : DateTime.Now.AddDays(1).ToString("yyyy-MM-dd HH:mm"));
+        var text = await prompt.Ask(this);
+        if (text is null) return;
+        if (text.Trim().Length == 0) { Vm.SetReminder(card.Id, null); return; }
+        if (DateTime.TryParse(text.Trim(), out var due)) Vm.SetReminder(card.Id, due);
+    }
+    private void OnSizeSmall(object? sender, RoutedEventArgs e) { Vm.CardSize = "s"; SyncSizeButtons(); }
+    private void OnSizeMedium(object? sender, RoutedEventArgs e) { Vm.CardSize = "m"; SyncSizeButtons(); }
+    private void OnSizeLarge(object? sender, RoutedEventArgs e) { Vm.CardSize = "l"; SyncSizeButtons(); }
+
+    private void SyncSizeButtons()
+    {
+        foreach (var (name, size) in new[] { ("SizeS", "s"), ("SizeM", "m"), ("SizeL", "l") })
+        {
+            var b = this.FindControl<Button>(name);
+            if (b is null) continue;
+            b.Classes.Set("accent", Vm.CardSize == size);
+            b.Classes.Set("ghost", Vm.CardSize != size);
+        }
+    }
     private void OnListView(object? sender, RoutedEventArgs e) => Vm.Grid = false;
 
     private void OnSortClick(object? sender, RoutedEventArgs e)
@@ -65,11 +252,40 @@ public partial class MainWindow : Window
     private void OnToggleLang(object? sender, RoutedEventArgs e)
         => Vm.Lang = Vm.Lang == "ar" ? "en" : "ar";
 
-    private void OnToggleTheme(object? sender, RoutedEventArgs e)
+    private void BuildThemeSwatches()
     {
-        Vm.Dark = !Vm.Dark;
-        if (Application.Current != null)
-            Application.Current.RequestedThemeVariant = Vm.Dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        var host = this.FindControl<StackPanel>("ThemeSwatches");
+        if (host is null) return;
+        host.Children.Clear();
+        foreach (var t in Theming.All)
+        {
+            var dot = new Border
+            {
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9),
+                Background = new SolidColorBrush(Color.Parse(t.Bg)),
+                BorderBrush = new SolidColorBrush(Color.Parse(t.Accent)),
+                BorderThickness = new Thickness(1.5),
+            };
+            var ring = new Border
+            {
+                Padding = new Thickness(2), CornerRadius = new CornerRadius(11),
+                BorderThickness = new Thickness(1.5),
+                BorderBrush = new SolidColorBrush(Vm.Theme == t.Key
+                    ? Color.Parse(Theming.Find(Vm.Theme).Accent)
+                    : Colors.Transparent),
+                Child = dot,
+            };
+            var btn = new Button { Classes = { "ghost" }, Padding = new Thickness(2), Content = ring };
+            ToolTip.SetTip(btn, Vm.Lang == "ar" ? t.Ar : t.En);
+            var key = t.Key;
+            btn.Click += (_, _) =>
+            {
+                Vm.Theme = key;
+                Theming.Apply(key);
+                BuildThemeSwatches();
+            };
+            host.Children.Add(btn);
+        }
     }
 
     private void OnScopeClick(object? sender, RoutedEventArgs e)
@@ -147,16 +363,18 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(choice)) return;
         var ext = choice switch
         {
+            "publish" => "html",
             "html" => "html",
             "chrome" => "json",
             "csv" => "csv",
             "txt" => "txt",
             _ => "zip"
         };
+        var publishTarget = Vm.CurrentCollectionId ?? Vm.Collections.FirstOrDefault()?.Id ?? 0;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "تصدير",
-            SuggestedFileName = "kanz-bookmarks." + ext,
+            SuggestedFileName = (choice == "publish" ? SafeName(Vm.HeaderTitle) : "kanz-bookmarks") + "." + ext,
             DefaultExtension = ext
         });
         if (file == null) return;
@@ -170,6 +388,9 @@ public partial class MainWindow : Window
                 case "chrome": Exporter.ToChromeJson(Vm.Store, path); break;
                 case "csv": Exporter.ToCsv(Vm.Store, path); break;
                 case "txt": Exporter.ToTxt(Vm.Store, path); break;
+                case "publish":
+                    if (publishTarget > 0) Publish.CollectionHtml(Vm.Store, publishTarget, path, Vm.IsArabic);
+                    break;
                 default: Exporter.ToBackupZip(Vm.Store, path, Vm.Store.DataDir); break;
             }
         });
@@ -260,6 +481,11 @@ public partial class MainWindow : Window
                     var res = await Task.Run(() => Importer.ImportFile(path, Vm.Store));
                     Vm.Status = $"استيراد: {res.Added} جديد، {res.Merged} مدموج";
                 }
+                else if (Vm.Selected != null && !path.EndsWith(".url"))
+                {
+                    // a file dropped while a bookmark is open is attached to it
+                    Vm.AttachFiles(Vm.Selected.Id, new[] { path });
+                }
                 else
                 {
                     await Vm.SaveUrlAsync(path);
@@ -300,5 +526,47 @@ public partial class MainWindow : Window
             catch { }
         };
         _clipTimer.Start();
+    }
+
+    private Hotkey? _hotkey;
+
+    private void StartHotkey()
+    {
+        _hotkey ??= new Hotkey(async () =>
+        {
+            string? text = null;
+            try { text = await Clipboard.GetTextAsync(); } catch { }
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () => await Vm.QuickSaveAsync(text));
+        });
+        _hotkey.Start();
+    }
+
+    private async void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var search = this.FindControl<TextBox>("SearchBox");
+
+        if (ctrl && e.Key == Key.F) { search?.Focus(); e.Handled = true; return; }
+        if (ctrl && e.Key == Key.N) { OnAddClick(this, new RoutedEventArgs()); e.Handled = true; return; }
+        if (ctrl && e.Key == Key.E) { OnExportClick(this, new RoutedEventArgs()); e.Handled = true; return; }
+        if (e.Key == Key.Escape)
+        {
+            if (Vm.ReaderOpen) { Vm.ReaderOpen = false; e.Handled = true; }
+            else if (Vm.HasMulti) { Vm.SetSelection(Array.Empty<BookmarkVm>()); e.Handled = true; }
+            return;
+        }
+        if (e.Key == Key.Delete && Vm.Selected != null && !Vm.ReaderOpen)
+        {
+            OnDeleteBookmark(this, new RoutedEventArgs());
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.F2 && Vm.Selected != null) { OnEditBookmark(this, new RoutedEventArgs()); e.Handled = true; }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _hotkey?.Dispose();
+        base.OnClosed(e);
     }
 }

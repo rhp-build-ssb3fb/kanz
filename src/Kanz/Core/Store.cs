@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Kanz.Core;
 
-public sealed class Store : IDisposable
+public sealed partial class Store : IDisposable
 {
     private readonly SqliteConnection _db;
     public string DataDir { get; }
@@ -122,6 +122,20 @@ public sealed class Store : IDisposable
         CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(
           bookmark_id UNINDEXED, title, excerpt, note, url, tags, body,
           tokenize='unicode61 remove_diacritics 2');
+        """);
+        Exec("""
+        CREATE TABLE IF NOT EXISTS reminders(
+          bookmark_id INTEGER PRIMARY KEY REFERENCES bookmarks(id) ON DELETE CASCADE,
+          due_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS bookmark_files(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          bookmark_id INTEGER NOT NULL REFERENCES bookmarks(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          path TEXT NOT NULL,
+          size INTEGER NOT NULL DEFAULT 0,
+          added_at TEXT NOT NULL DEFAULT ''
+        );
         """);
         TryAddColumn("bookmarks", "page_images", "TEXT NOT NULL DEFAULT ''");
     }
@@ -488,6 +502,10 @@ public sealed class Store : IDisposable
             case "broken": where.Add("b.status='ok' AND b.broken=1"); break;
             case "notes": where.Add("b.status='ok' AND b.note<>''"); break;
             case "highlights": where.Add("b.status='ok' AND EXISTS(SELECT 1 FROM highlights h WHERE h.bookmark_id=b.id)"); break;
+            case "due": where.Add("b.status='ok' AND EXISTS(SELECT 1 FROM reminders rm WHERE rm.bookmark_id=b.id AND rm.due_at<>'' AND rm.due_at <= $nowDue)");
+                args.Add(("$nowDue", TextUtil.Iso(DateTime.UtcNow))); break;
+            case "files": where.Add("b.status='ok' AND EXISTS(SELECT 1 FROM bookmark_files bf WHERE bf.bookmark_id=b.id)"); break;
+            case "untagged": where.Add("b.status='ok' AND NOT EXISTS(SELECT 1 FROM bookmark_tags bt WHERE bt.bookmark_id=b.id)"); break;
             default: where.Add("b.status='ok'"); break;
         }
 
@@ -546,6 +564,30 @@ public sealed class Store : IDisposable
                     where.Add("b.broken=1"); break;
                 case "is" when val is "unread":
                     where.Add("b.status='ok'"); break;
+                case "title":
+                    where.Add("b.title LIKE $ftitle");
+                    args.Add(("$ftitle", "%" + val + "%")); break;
+                case "link" or "url":
+                    where.Add("b.url LIKE $flink");
+                    args.Add(("$flink", "%" + val + "%")); break;
+                case "excerpt":
+                    where.Add("b.excerpt LIKE $fexc");
+                    args.Add(("$fexc", "%" + val + "%")); break;
+                case "created":
+                    if (val.Length > 1 && (val[0] == '<' || val[0] == '>'))
+                    {
+                        where.Add(val[0] == '<' ? "b.created_at < $fcr" : "b.created_at > $fcr");
+                        args.Add(("$fcr", val[1..]));
+                    }
+                    else
+                    {
+                        where.Add("b.created_at LIKE $fcr");
+                        args.Add(("$fcr", val + "%"));
+                    }
+                    break;
+                case "notag":
+                    if (val is "true" or "1" or "yes") where.Add("NOT EXISTS(SELECT 1 FROM bookmark_tags bt WHERE bt.bookmark_id=b.id)");
+                    break;
                 case "has" when val is "highlight" or "highlights":
                     where.Add("EXISTS(SELECT 1 FROM highlights h WHERE h.bookmark_id=b.id)"); break;
                 default:
@@ -554,20 +596,60 @@ public sealed class Store : IDisposable
             text = text.Replace(rawTok, " ").Trim();
         }
 
-        if (text.Length > 0)
+        // quotes keep a phrase together, a leading minus excludes, match:OR relaxes the words
+        var phrases = new List<string>();
+        var negatives = new List<string>();
+        var loose = new List<string>();
+        var orMatch = false;
+        foreach (var raw in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            var fts = TextUtil.FtsQuery(text);
-            if (fts.Length > 0)
-            {
-                where.Add("b.id IN (SELECT bookmark_id FROM fts WHERE fts MATCH $q)");
-                args.Add(("$q", fts));
-            }
-            else
-            {
-                where.Add("(b.title LIKE $like OR b.url LIKE $like)");
-                args.Add(("$like", "%" + text + "%"));
-            }
+            var tok = raw.Trim();
+            if (tok.Length == 0) continue;
+            if (tok.Equals("match:OR", StringComparison.OrdinalIgnoreCase)) { orMatch = true; continue; }
+            if (tok.Length > 2 && tok[0] == '"' && tok[^1] == '"') { phrases.Add(tok[1..^1]); continue; }
+            if (tok.Length > 1 && tok[0] == '-' && tok[1] != '-') { negatives.Add(tok[1..]); continue; }
+            loose.Add(tok);
         }
+
+        var terms = new List<string>();
+        foreach (var p in phrases)
+        {
+            var q = TextUtil.FtsQuery(p);
+            if (q.Length > 0) terms.Add("(" + q + ")");
+        }
+        if (loose.Count > 0)
+        {
+            var q = TextUtil.FtsQuery(string.Join(" ", loose));
+            if (q.Length > 0) terms.Add(orMatch ? "(" + q.Replace(" AND ", " OR ") + ")" : "(" + q + ")");
+        }
+
+        if (terms.Count > 0)
+        {
+            where.Add("b.id IN (SELECT bookmark_id FROM fts WHERE fts MATCH $q)");
+            args.Add(("$q", string.Join(" AND ", terms)));
+        }
+        else if (phrases.Count == 0 && loose.Count == 0 && negatives.Count == 0 && text.Length > 0)
+        {
+            where.Add("(b.title LIKE $like OR b.url LIKE $like)");
+            args.Add(("$like", "%" + text + "%"));
+        }
+
+        for (int i = 0; i < negatives.Count; i++)
+        {
+            var q = TextUtil.FtsQuery(negatives[i]);
+            if (q.Length == 0) continue;
+            where.Add($"b.id NOT IN (SELECT bookmark_id FROM fts WHERE fts MATCH $neg{i})");
+            args.Add(($"$neg{i}", q));
+        }
+
+        if (r.NoTags) where.Add("NOT EXISTS(SELECT 1 FROM bookmark_tags bt WHERE bt.bookmark_id=b.id)");
+        if (!string.IsNullOrWhiteSpace(r.Kind))
+        {
+            where.Add("b.kind=$rkind");
+            args.Add(("$rkind", r.Kind));
+        }
+        if (!string.IsNullOrWhiteSpace(r.From)) { where.Add("b.created_at >= $rfrom"); args.Add(("$rfrom", r.From)); }
+        if (!string.IsNullOrWhiteSpace(r.To)) { where.Add("b.created_at <= $rto"); args.Add(("$rto", r.To + "~")); }
 
         var whereSql = string.Join(" AND ", where);
         using (var countCmd = Cmd($"SELECT COUNT(*) FROM bookmarks b WHERE {whereSql}", args.ToArray()))

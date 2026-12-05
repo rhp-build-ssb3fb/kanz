@@ -82,6 +82,10 @@ public sealed class SearchRequest
     public int Limit { get; set; } = 200;
     public int Offset { get; set; }
     public bool MatchByMeaning { get; set; }
+    public bool NoTags { get; set; }
+    public string Kind { get; set; } = "";
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
 }
 
 public sealed class DupGroup

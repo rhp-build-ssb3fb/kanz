@@ -33,6 +33,7 @@ internal static class SelfTest
             CheckThumbs(root);
             CheckThumbJobs(root);
             CheckSearchSpeed(root);
+            CheckLibraryOps(root);
         }
         catch (Exception ex)
         {
@@ -475,4 +476,91 @@ internal static class SelfTest
             $"as-you-type worst={worst:F1}ms median={median:F1}ms on 100,000 rows; every-row match={broadWatch.Elapsed.TotalMilliseconds:F0}ms ({broadHits} hits)");
     }
 
+
+    private static void CheckLibraryOps(string root)
+    {
+        var dir = Path.Combine(root, "ops");
+        using var store = new Store(dir);
+
+        var tech = store.AddCollection("تقنية");
+        var sub = store.AddCollection("قواعد بيانات", tech);
+        store.RenameCollection(sub, "قواعد البيانات");
+        var got = store.Collections().FirstOrDefault(c => c.Id == sub);
+        Check("collection.create-rename", got != null && got.Title == "قواعد البيانات" && got.ParentId == tech,
+            $"title={got?.Title} parent={got?.ParentId}");
+
+        var a = store.Save(new Bookmark { Url = "https://example.com/alpha", Title = "Alpha grid guide", Tags = new List<string> { "css", "web" }, CollectionId = tech });
+        var b = store.Save(new Bookmark { Url = "https://example.com/beta", Title = "Beta notes", Tags = new List<string> { "css" }, CollectionId = tech });
+        var c = store.Save(new Bookmark { Url = "https://example.com/gamma", Title = "Gamma video", Kind = "video" });
+
+        store.RenameTag("web", "frontend");
+        var afterTag = store.Get(a);
+        Check("tag.rename-merge", afterTag != null && afterTag.Tags.Contains("frontend") && !afterTag.Tags.Contains("web"),
+            string.Join(",", afterTag?.Tags ?? new List<string>()));
+
+        var deleted = store.DeleteTag("frontend");
+        Check("tag.delete", deleted == 1 && !(store.Get(a)?.Tags.Contains("frontend") ?? false), $"moved={deleted}");
+
+        // trash: restore one, purge the other
+        store.SetStatus(b, "trash");
+        Check("trash.hidden-from-search", store.Search(new SearchRequest { Text = "beta" }, out _).Count == 0, "beta hidden");
+        store.Restore(b);
+        Check("trash.restore", store.Search(new SearchRequest { Text = "beta" }, out _).Count == 1, "beta back");
+        store.SetStatus(c, "trash");
+        var purged = store.EmptyTrash();
+        Check("trash.empty", purged == 1 && store.Get(c) == null, $"purged={purged}");
+
+        // reminders
+        store.SetReminder(a, TextUtil.Iso(DateTime.UtcNow.AddMinutes(-5)));
+        store.SetReminder(b, TextUtil.Iso(DateTime.UtcNow.AddDays(3)));
+        var due = store.Search(new SearchRequest { Scope = "due" }, out _);
+        Check("reminder.due-scope", due.Count == 1 && due[0].Id == a, $"due={due.Count}");
+
+        // operators
+        int Count(string q) => store.Search(new SearchRequest { Text = q }, out _).Count;
+        Check("search.phrase", Count("\"grid guide\"") == 1, "quoted phrase");
+        Check("search.exclude", Count("example -beta") >= 1, $"minus={Count("example -beta")}");
+        Check("search.title-field", Count("title:alpha") == 1, $"title={Count("title:alpha")}");
+        store.Save(new Bookmark { Url = "https://example.com/bare", Title = "Bare link" });
+        Check("search.notag", Count("notag:true") == 1, $"notag={Count("notag:true")}");
+        Check("search.type-field", Count("type:video") == 0, "video row is gone");
+
+        // files
+        var sample = Path.Combine(dir, "receipt.txt");
+        File.WriteAllText(sample, "hello");
+        store.AddFile(a, sample);
+        Check("files.attach", store.Files(a).Count == 1, $"files={store.Files(a).Count}");
+
+        // publish: one self-contained page
+        store.AddHighlight(a, "الفكرة الأساسية من الصفحة", "ملاحظتي", "amber");
+        var page = Path.Combine(dir, "collection.html");
+        Publish.CollectionHtml(store, tech, page, true);
+        var html = File.ReadAllText(page);
+        var embedded = html.Contains("data:image/png;base64,") || !html.Contains("<img");
+        Check("publish.self-contained",
+            File.Exists(page) && html.Contains("dir=\"rtl\"") && embedded && !html.Contains("http://127.0.0.1") && html.Contains("frontend") == false,
+            $"{new FileInfo(page).Length / 1024} KB, images embedded={embedded}");
+        Check("publish.carries-note-and-highlight",
+            html.Contains("ملاحظتي") && html.Contains("الفكرة الأساسية"), "note + highlight present");
+
+        // markdown
+        var blocks = Markdown.Parse("## عنوان\n- **عريض** و*مائل*\nنص [رابط](https://example.com)");
+        var bold = Markdown.Inline("**b**");
+        var ital = Markdown.Inline("*i*");
+        var code = Markdown.Inline("`c`");
+        var link = Markdown.Inline("[t](https://example.com)");
+        Check("markdown.blocks",
+            blocks.Count >= 3 && bold.Count == 1 && bold[0].Bold && ital[0].Italic && code[0].Code && link[0].Link != null,
+            $"blocks={blocks.Count} inline bold/italic/code/link all parsed");
+
+        // backup
+        var zip = Backup.RunDaily(store);
+        Check("backup.daily", zip != null && File.Exists(zip), zip == null ? "none" : Path.GetFileName(zip));
+        var second = Backup.RunDaily(store);
+        Check("backup.once-a-day", second == null, second == null ? "second run skipped" : "ran twice");
+
+        // collection delete moves bookmarks to trash
+        var trashed = store.DeleteCollection(tech);
+        Check("collection.delete", trashed == 2 && store.Get(a)?.Status == "trash", $"trashed={trashed}");
+    }
 }

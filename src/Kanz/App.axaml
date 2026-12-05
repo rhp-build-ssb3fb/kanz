@@ -2,37 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:Kanz.UI"
              x:Class="Kanz.App"
-             RequestedThemeVariant="Light">
+             RequestedThemeVariant="Dark">
   <Application.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="Bg" Color="#F6F3EC" />
-          <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="SurfaceAlt" Color="#FBFAF6" />
-          <SolidColorBrush x:Key="Line" Color="#E5DED0" />
-          <SolidColorBrush x:Key="Ink" Color="#17202A" />
-          <SolidColorBrush x:Key="Muted" Color="#6E7783" />
-          <SolidColorBrush x:Key="Accent" Color="#0F766E" />
-          <SolidColorBrush x:Key="AccentSoft" Color="#E2F0ED" />
-          <SolidColorBrush x:Key="Warn" Color="#B45309" />
-          <SolidColorBrush x:Key="Danger" Color="#B42318" />
-          <SolidColorBrush x:Key="ChipBg" Color="#F1EDE4" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="Bg" Color="#11161B" />
-          <SolidColorBrush x:Key="Surface" Color="#1A2129" />
-          <SolidColorBrush x:Key="SurfaceAlt" Color="#151B22" />
-          <SolidColorBrush x:Key="Line" Color="#2A333D" />
-          <SolidColorBrush x:Key="Ink" Color="#E9EEF4" />
-          <SolidColorBrush x:Key="Muted" Color="#93A0AE" />
-          <SolidColorBrush x:Key="Accent" Color="#3FD3BF" />
-          <SolidColorBrush x:Key="AccentSoft" Color="#14312F" />
-          <SolidColorBrush x:Key="Warn" Color="#F0A868" />
-          <SolidColorBrush x:Key="Danger" Color="#F97066" />
-          <SolidColorBrush x:Key="ChipBg" Color="#232C36" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="UiFont">Segoe UI, Noto Kufi Arabic, Tahoma, DejaVu Sans</FontFamily>
       <ui:TrConverter x:Key="Tr" />
       <ui:FlowConverter x:Key="Flow" />

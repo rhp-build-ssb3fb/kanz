@@ -32,7 +32,7 @@
           <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center" Margin="8,0,0,0"
                   Background="{DynamicResource AccentSoft}" IsHitTestVisible="False">
             <TextBlock Text="{Binding QueryBadge}" FontSize="11.5" FontWeight="SemiBold"
-                       Foreground="{DynamicResource Accent}"/>
+                       FlowDirection="LeftToRight" Foreground="{DynamicResource Accent}"/>
           </Border>
         </Grid>
 
@@ -67,6 +67,19 @@
                       Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=grid}"/>
               <Button Click="OnListView" FontSize="12"
                       Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=list}"/>
+              <Button Click="OnHeadlinesView" FontSize="12"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=headlines}"/>
+              <StackPanel Name="ThemeSwatches" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="2,0,6,0"/>
+              <Border Classes="chip" Padding="3" Background="{DynamicResource ChipBg}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <Button Name="SizeS" Click="OnSizeSmall" FontSize="11.5" Padding="9,3" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=size_small}"
+                          Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=size_s}"/>
+                  <Button Name="SizeM" Click="OnSizeMedium" FontSize="11.5" Padding="9,3" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=size_medium}"
+                          Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=size_m}"/>
+                  <Button Name="SizeL" Click="OnSizeLarge" FontSize="11.5" Padding="9,3" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=size_large}"
+                          Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=size_l}"/>
+                </StackPanel>
+              </Border>
               <Button Click="OnSortClick" FontSize="12" Content="{Binding SortLabel}"/>
             </StackPanel>
           </Grid>
@@ -97,16 +110,24 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Button Classes="ghost" Padding="0" Margin="0,0,14,14" Click="OnCardClick">
-                    <Border Classes="card" Width="248" Height="250">
-                      <Grid RowDefinitions="126,*">
-                        <Border Background="{DynamicResource ChipBg}" CornerRadius="13,13,0,0">
+                    <Button.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=refresh}" Click="OnRefreshPreview"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=attach}" Click="OnAttachToCard"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=reminder}" Click="OnSetReminder"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=restore}" Click="OnRestoreCard"/>
+                      </ContextMenu>
+                    </Button.ContextMenu>
+                    <Border Classes="card" Width="{Binding CardW}" Height="{Binding CardH}">
+                      <Grid RowDefinitions="Auto,*">
+                        <Border Height="{Binding ThumbH}" Background="{DynamicResource ChipBg}" CornerRadius="13,13,0,0">
                           <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                         </Border>
                         <StackPanel Grid.Row="1" Margin="13,10,13,10" Spacing="5">
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5"
-                                     TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Classes="muted" Text="{Binding Domain}"/>
-                          <TextBlock Classes="muted" Text="{Binding TagsText}" IsVisible="{Binding HasTags}"
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="{Binding TitleFont}"
+                                     TextWrapping="Wrap" MaxLines="{Binding TitleLines}" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Classes="muted" Text="{Binding DomainShort}"/>
+                          <TextBlock Classes="muted" Text="{Binding TagsText}" IsVisible="{Binding ShowTagsNow}"
                                      Foreground="{DynamicResource Accent}" FontSize="11.5"/>
                         </StackPanel>
                       </Grid>
@@ -118,12 +139,13 @@
           </ScrollViewer>
 
           <ListBox Name="ListItems" IsVisible="{Binding IsList}" ItemsSource="{Binding Items}"
-                   Margin="24,8,24,18" SelectionChanged="OnListSelectionChanged">
+                   SelectionMode="Multiple" Margin="24,8,24,18" SelectionChanged="OnListSelectionChanged"
+                   DoubleTapped="OnListDoubleTapped">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <Border Padding="10" Margin="0,0,0,6" CornerRadius="10">
+                <Border Padding="10" Margin="0,0,0,6" CornerRadius="10" Height="{Binding ListRowH}">
                   <Grid ColumnDefinitions="Auto,*,Auto" >
-                    <Border Width="92" Height="54" CornerRadius="8" ClipToBounds="True"
+                    <Border Width="{Binding ListThumbW}" Height="{Binding ListThumbH}" CornerRadius="8" ClipToBounds="True"
                             Background="{DynamicResource ChipBg}">
                       <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
                     </Border>
@@ -138,7 +160,7 @@
                                  TextAlignment="{Binding ExcerptLine, Converter={StaticResource Align}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" HorizontalAlignment="Right">
-                      <TextBlock Classes="muted" Text="{Binding Domain}" HorizontalAlignment="Right"/>
+                      <TextBlock Classes="muted" Text="{Binding DomainShort}" HorizontalAlignment="Right"/>
                       <TextBlock Classes="muted" Text="{Binding Age}" HorizontalAlignment="Right"/>
                     </StackPanel>
                   </Grid>
@@ -146,6 +168,42 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+
+          <!-- headlines: text only -->
+          <ScrollViewer IsVisible="{Binding IsHeadlines}" Padding="24,8,24,18">
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="ghost" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnCardClick">
+                    <Border Padding="12,9" Margin="0,0,0,2" CornerRadius="8">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Grid.Column="0" Classes="muted" Text="{Binding DomainShort}" Width="150"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" Margin="12,0"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   FlowDirection="{Binding Title, Converter={StaticResource Dir}}"
+                                   TextAlignment="{Binding Title, Converter={StaticResource Align}}"/>
+                        <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Age}" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <!-- bulk bar for a list-view selection -->
+          <Border IsVisible="{Binding HasMulti}" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,10,0,0"
+                  Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                  CornerRadius="12" Padding="12,8" BoxShadow="0 8 24 -12 #40000000" ZIndex="5">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Button FontSize="12" Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=move}" Click="OnBulkMove"/>
+              <Button FontSize="12" Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=add_tags}" Click="OnBulkTag"/>
+              <Button FontSize="12" Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=open_all}" Click="OnBulkOpen"/>
+              <Button FontSize="12" Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=delete}" Click="OnBulkDelete"/>
+            </StackPanel>
+          </Border>
 
           <StackPanel IsVisible="{Binding !Items.Count}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
             <TextBlock Classes="h2" HorizontalAlignment="Center"
@@ -179,16 +237,47 @@
             <Button Classes="nav" Tag="broken" Click="OnScopeClick">
               <TextBlock Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=broken}"/>
             </Button>
+            <Button Classes="nav" Tag="due" Click="OnScopeClick">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=due}"/>
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding DueText}" Margin="10,0,0,0"
+                           Foreground="{DynamicResource Warn}"/>
+              </Grid>
+            </Button>
+            <Button Classes="nav" Tag="files" Click="OnScopeClick">
+              <TextBlock Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=files}"/>
+            </Button>
+            <Button Classes="nav" Tag="untagged" Click="OnScopeClick">
+              <TextBlock Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=untagged}"/>
+            </Button>
             <Button Classes="nav" Tag="trash" Click="OnScopeClick">
-              <TextBlock Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=trash}"/>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=trash}"/>
+                <Button Grid.Column="1" Classes="ghost" FontSize="10.5" Padding="6,2" Click="OnEmptyTrash"
+                        Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=empty_trash}"/>
+              </Grid>
             </Button>
 
-            <TextBlock Classes="section"
-                       Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=collections}"/>
+            <Grid ColumnDefinitions="*,Auto" Margin="14,14,10,6">
+              <TextBlock Classes="section" Margin="0" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=collections}"/>
+              <Button Grid.Column="1" Classes="ghost" FontSize="11" Padding="6,2" Margin="0,0,0,0" Click="OnNewCollection"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=new_collection}"/>
+            </Grid>
             <ItemsControl ItemsSource="{Binding Collections}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Button Classes="nav" Padding="{Binding Pad}" Click="OnCollectionClick" Tag="{Binding Id}">
+                    <Button.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=new_collection}" Click="OnCollectionNewChild"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=rename}" Click="OnCollectionRename"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=move_up}" Click="OnCollectionUp"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=move_down}" Click="OnCollectionDown"/>
+                        <Separator/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=publish}" Click="OnCollectionPublish"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=delete}" Click="OnCollectionDelete"/>
+                      </ContextMenu>
+                    </Button.ContextMenu>
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Count}" Margin="6,0,0,0"/>
@@ -209,11 +298,30 @@
                 <DataTemplate>
                   <Button Classes="ghost" Margin="3" Padding="8,4" CornerRadius="14"
                           Background="{DynamicResource ChipBg}" Click="OnTagClick" Tag="{Binding Name}">
+                    <Button.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=rename}" Click="OnTagRename"/>
+                        <MenuItem Header="{Binding $parent[Window].DataContext.Lang, Converter={StaticResource Tr}, ConverterParameter=delete}" Click="OnTagDelete"/>
+                      </ContextMenu>
+                    </Button.ContextMenu>
                     <TextBlock Text="{Binding Label}" FontSize="11.5"/>
                   </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <TextBlock Classes="section" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=type_article}"/>
+            <WrapPanel Orientation="Horizontal" Margin="10,0,10,0">
+              <Button Classes="ghost" FontSize="11.5" Margin="2" Padding="8,3" Tag="article" Click="OnTypeFilter"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=type_article}"/>
+              <Button Classes="ghost" FontSize="11.5" Margin="2" Padding="8,3" Tag="video" Click="OnTypeFilter"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=type_video}"/>
+              <Button Classes="ghost" FontSize="11.5" Margin="2" Padding="8,3" Tag="image" Click="OnTypeFilter"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=type_image}"/>
+              <Button Classes="ghost" FontSize="11.5" Margin="2" Padding="8,3" Tag="document" Click="OnTypeFilter"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=type_document}"/>
+              <Button Classes="ghost" FontSize="11.5" Margin="2" Padding="8,3" Tag="" Click="OnTypeFilter" Content="×"/>
+            </WrapPanel>
 
             <TextBlock Classes="section" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=saved}"/>
             <ItemsControl ItemsSource="{Binding SavedSearches}">
@@ -229,8 +337,6 @@
             <Border Height="1" Background="{DynamicResource Line}" Margin="10,14"/>
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0">
               <Button Classes="ghost" Click="OnToggleLang" Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=lang}" FontSize="12"/>
-              <Button Classes="ghost" Click="OnToggleTheme"
-                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=dark}" FontSize="12"/>
             </StackPanel>
             <TextBlock Classes="muted" Margin="12,10,12,0" Text="{Binding Status}"/>
           </StackPanel>
@@ -265,6 +371,17 @@
                       Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=edit}"/>
               <Button Click="OnDeleteBookmark"
                       Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=delete}"/>
+              <Border Classes="chip" Padding="4" Background="{DynamicResource ChipBg}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <Button Classes="ghost" FontSize="12" Padding="8,2" Click="OnReaderSmaller" Content="A−"/>
+                  <TextBlock Text="{Binding ReaderFont}" FontSize="12" VerticalAlignment="Center" Width="20" TextAlignment="Center"/>
+                  <Button Classes="ghost" FontSize="12" Padding="8,2" Click="OnReaderBigger" Content="A+"/>
+                  <Button Classes="ghost" FontSize="11.5" Padding="8,2" Click="OnReaderNight"
+                          Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=night}"/>
+                </StackPanel>
+              </Border>
+              <Button Click="OnAttachFile" FontSize="12"
+                      Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=attach}"/>
             </StackPanel>
           </Grid>
 
@@ -276,7 +393,7 @@
               <StackPanel Spacing="6">
                 <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=saved_text}"/>
                 <Border Background="{DynamicResource ChipBg}" CornerRadius="12" Padding="16">
-                  <TextBlock Text="{Binding ReaderBody}" TextWrapping="Wrap" FontSize="13.5" LineHeight="23"
+                  <TextBlock Text="{Binding ReaderBody}" TextWrapping="Wrap" FontSize="{Binding ReaderFont}" LineHeight="{Binding ReaderLineHeight}"
                              Foreground="{DynamicResource Ink}"
                              FlowDirection="{Binding ReaderBody, Converter={StaticResource Dir}}"
                              TextAlignment="{Binding ReaderBody, Converter={StaticResource Align}}"/>
@@ -290,6 +407,22 @@
                          Watermark="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=note_ph}"/>
                 <Button Classes="accent" HorizontalAlignment="Left" Click="OnSaveNote" FontSize="12"
                         Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=save_note}"/>
+                <Border IsVisible="{Binding ShowNotePreview}" Background="{DynamicResource ChipBg}" CornerRadius="10" Padding="14,10">
+                  <ContentControl Content="{Binding NotePreview}"/>
+                </Border>
+              </StackPanel>
+
+              <StackPanel Spacing="6" IsVisible="{Binding ReaderHasFiles}">
+                <TextBlock Classes="h2" Text="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=files}"/>
+                <ItemsControl ItemsSource="{Binding ReaderFiles}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Classes="ghost" HorizontalAlignment="Left" Padding="8,4" Click="OnOpenFile" Tag="{Binding Id}">
+                        <TextBlock Text="{Binding Name}" FontSize="12.5"/>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
 
               <StackPanel Spacing="8">
@@ -320,6 +453,20 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                  <Button Classes="ghost" Padding="5" Click="OnColorAmber" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=color_amber}">
+                    <Border Width="14" Height="14" CornerRadius="7" Background="#F4C95D"/>
+                  </Button>
+                  <Button Classes="ghost" Padding="5" Click="OnColorRose" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=color_rose}">
+                    <Border Width="14" Height="14" CornerRadius="7" Background="#F3A0B4"/>
+                  </Button>
+                  <Button Classes="ghost" Padding="5" Click="OnColorSky" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=color_sky}">
+                    <Border Width="14" Height="14" CornerRadius="7" Background="#8FC7F2"/>
+                  </Button>
+                  <Button Classes="ghost" Padding="5" Click="OnColorGreen" ToolTip.Tip="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=color_green}">
+                    <Border Width="14" Height="14" CornerRadius="7" Background="#9FD9A6"/>
+                  </Button>
+                </StackPanel>
                 <Grid ColumnDefinitions="Auto,*">
                   <Button Margin="0,0,8,0" Click="OnAddHighlight" FontSize="12"
                           Content="{Binding Lang, Converter={StaticResource Tr}, ConverterParameter=add_highlight}"/>

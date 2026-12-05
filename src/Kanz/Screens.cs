@@ -37,6 +37,38 @@ internal static class Screens
                 vm.ReaderOpen = false;
             }
 
+            // card sizes: small / medium / large, Arabic grid
+            vm.Lang = "ar"; vm.Grid = true; vm.SearchText = ""; vm.RunSearch();
+            foreach (var (key, name) in new[] { ("s", "small"), ("m", "medium"), ("l", "large") })
+            {
+                vm.CardSize = key;
+                vm.Theme = "dark";
+            Theming.Apply("dark");
+                ok += Shot(main, dir, $"kanz-size-{name}.png", 60);
+            }
+            vm.CardSize = "m";
+
+            // five themes, same screen, each in a fresh window so nothing is left half-repainted
+            foreach (var t in Theming.All)
+            {
+                vm.Theme = t.Key;
+                Theming.Apply(t.Key);
+                var themed = new MainWindow(vm) { Width = 1240, Height = 820 };
+                themed.Vm.Layout = "grid";
+                themed.Vm.RunSearch();
+                ok += Shot(themed, dir, $"kanz-theme-{t.Key}.png", 60);
+                themed.Close();
+            }
+            vm.Theme = "dark";
+            Theming.Apply("dark");
+
+            // list + headlines, for a visual check of the new layouts
+            vm.Layout = "list";
+            ok += Shot(main, dir, "kanz-list-ar.png", 40);
+            vm.Layout = "headlines";
+            ok += Shot(main, dir, "kanz-headlines-ar.png", 40);
+            vm.Layout = "grid";
+
             vm.Lang = "en";
             vm.Grid = false;
             vm.SearchText = "search";
