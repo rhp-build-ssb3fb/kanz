@@ -36,6 +36,8 @@ public sealed class BookmarkVm : Vm
     public string Title => string.IsNullOrWhiteSpace(Model.Title) ? Model.Url : Model.Title;
     public string Domain => UrlUtil.DisplayDomain(Model.Url);
     public string Excerpt => Model.Excerpt;
+    /// <summary>One-line snippet trimmed on a word boundary with an ellipsis, so the row never clips mid-glyph.</summary>
+    public string ExcerptLine => TextUtil.Excerpt(Model.Excerpt, 78);
     public string TagsText => Model.Tags.Count == 0 ? "" : string.Join("  ·  ", Model.Tags.Take(4));
     public bool HasTags => Model.Tags.Count > 0;
     public bool IsBroken => Model.Broken;

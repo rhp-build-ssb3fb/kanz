@@ -129,9 +129,13 @@
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0" Spacing="3" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"
-                                 TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Classes="muted" Text="{Binding Excerpt}" MaxLines="1"
-                                 TextTrimming="CharacterEllipsis"/>
+                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                 FlowDirection="{Binding Title, Converter={StaticResource Dir}}"
+                                 TextAlignment="{Binding Title, Converter={StaticResource Align}}"/>
+                      <TextBlock Classes="muted" Text="{Binding ExcerptLine}" MaxLines="1"
+                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                 FlowDirection="{Binding ExcerptLine, Converter={StaticResource Dir}}"
+                                 TextAlignment="{Binding ExcerptLine, Converter={StaticResource Align}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" HorizontalAlignment="Right">
                       <TextBlock Classes="muted" Text="{Binding Domain}" HorizontalAlignment="Right"/>
