@@ -1,0 +1,59 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore src/Kanz/Kanz.csproj
+
+      - name: Build
+        run: dotnet build src/Kanz/Kanz.csproj -c Release --no-restore
+
+      - name: Selftest (fails the build on non-zero exit or missing report)
+        shell: pwsh
+        run: |
+          dotnet run --project src/Kanz/Kanz.csproj -c Release --no-build -- --selftest 2>&1 | Tee-Object -FilePath selftest.txt
+          $code = $LASTEXITCODE
+          Get-Content selftest.txt
+          if (-not (Test-Path selftest.txt)) { Write-Error "no selftest report"; exit 1 }
+          if ($code -ne 0) { Write-Error "selftest exit $code"; exit 1 }
+
+      - name: Screens
+        shell: pwsh
+        run: |
+          dotnet run --project src/Kanz/Kanz.csproj -c Release --no-build -- --screens screens 2>&1 | Tee-Object -FilePath screens.txt
+          if ($LASTEXITCODE -ne 0) { Write-Error "screens failed"; exit 1 }
+          $png = (Get-ChildItem screens -Filter *.png).Count
+          Write-Host "screens written: $png"
+          if ($png -lt 4) { Write-Error "screens step produced no pictures"; exit 1 }
+
+      - name: Publish single-file exe
+        run: dotnet publish src/Kanz/Kanz.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kanz-win-x64
+          path: out/Kanz.exe
+          if-no-files-found: error
+
+      - name: Upload reports and screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanz-reports
+          path: |
+            selftest.txt
+            screens/*.png
+          if-no-files-found: error
